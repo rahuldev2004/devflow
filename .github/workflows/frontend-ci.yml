@@ -1,0 +1,185 @@
+# ---------------------------------------------------------------------------
+# Frontend CI: lint, typecheck, build, and prove the Docker image serves.
+#
+# `npm run build` is `tsc --noEmit && vite build`, so the typecheck step and the
+# build step overlap on purpose. Running the typecheck first means a type error
+# is reported as a type error rather than as a failed build, which is the
+# difference between reading one line of output and reading forty.
+# ---------------------------------------------------------------------------
+name: Frontend CI
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-ci.yml'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'frontend/**'
+      - '.github/workflows/frontend-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Lint, typecheck and build (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # 20 is the floor package.json declares; 22 is the current LTS and what
+        # the Docker image builds with.
+        node: ['20', '22']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          # Deliberately no `cache: npm`. That option reads package-lock.json to
+          # build its key and fails the step outright when there is none, and this
+          # repository has no lockfile yet. The cache below does the same job with
+          # a weaker key. Once a lockfile is committed, delete that step and put
+          # `cache: npm` here instead - it is strictly better.
+
+      # Keyed on package.json rather than a lockfile, so the cache is reused
+      # until a dependency range changes. A stale entry costs nothing: npm still
+      # resolves the registry and only reuses the tarballs it already has.
+      - name: Cache the npm download directory
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-node${{ matrix.node }}-${{ hashFiles('frontend/package.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}-node${{ matrix.node }}-
+
+      # `npm ci` is the right command and cannot be used: it requires a lockfile.
+      # See the note above.
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      # Two failures this catches that a green `vite build` does not: an empty
+      # dist because the entry point moved, and an index.html that references a
+      # bundle nobody emitted.
+      - name: Check the build produced something usable
+        run: |
+          test -f dist/index.html || { echo "::error::dist/index.html is missing"; exit 1; }
+          test -d dist/assets    || { echo "::error::dist/assets is missing"; exit 1; }
+          grep -q '/assets/' dist/index.html \
+            || { echo "::error::index.html references no hashed asset"; exit 1; }
+          echo "dist is $(du -sh dist | cut -f1)"
+
+      - name: Upload the built site
+        if: matrix.node == '22'
+        uses: actions/upload-artifact@v4
+        with:
+          name: devflow-frontend-dist
+          path: frontend/dist/
+          retention-days: 7
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: build
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build the web image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: false
+          load: true
+          tags: devflow-frontend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # A user-defined network, because the nginx config resolves the backend
+      # through Docker's embedded DNS at 127.0.0.11 - which only exists on a
+      # user-defined network, not on the default bridge.
+      - name: Start it on a network with working DNS
+        run: |
+          docker network create devflow-ci-net
+          docker run -d --name devflow-web --network devflow-ci-net \
+            -p 3000:8080 devflow-frontend:ci
+
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://localhost:3000/ >/dev/null; then
+              echo "serving after ${attempt} attempts"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "::error::nginx never served the index"
+          docker logs devflow-web
+          exit 1
+
+      # The three things the nginx config exists to do, each of which is silently
+      # wrong in a way `docker run` alone will not reveal.
+      - name: Check the server block does its job
+        run: |
+          # The document itself, carrying the policy that protects it. A CSP set
+          # at server level and lost inside `location = /index.html` is the exact
+          # failure this line catches.
+          curl -fsS -D - -o /dev/null http://localhost:3000/index.html > headers.txt
+          grep -qi 'content-security-policy' headers.txt \
+            || { echo "::error::index.html is served without a CSP"; cat headers.txt; exit 1; }
+          grep -qi 'cache-control: no-cache' headers.txt \
+            || { echo "::error::index.html is cacheable"; cat headers.txt; exit 1; }
+
+          # Client-side routing: a React Router path has no file behind it and
+          # must still answer 200 with the app, not 404.
+          status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/pull-requests)
+          [ "$status" = "200" ] \
+            || { echo "::error::SPA fallback returned $status for /pull-requests"; exit 1; }
+
+          # And a genuinely missing asset must still 404, or the fallback is
+          # answering for files too and every broken image looks like HTML.
+          status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/assets/nope.js)
+          [ "$status" = "404" ] \
+            || { echo "::error::a missing asset returned $status, expected 404"; exit 1; }
+
+      # No backend on this network, so /api must fail as a gateway error - not as
+      # nginx refusing to start, which is what a literal hostname in proxy_pass
+      # would have caused.
+      - name: Check /api is proxied rather than fatal
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/auth/providers)
+          case "$status" in
+            502|504) echo "proxy is live and the upstream is absent, as expected ($status)" ;;
+            *) echo "::error::expected a gateway error from /api, got $status"; exit 1 ;;
+          esac
+
+      - name: Container logs
+        if: always()
+        run: docker logs devflow-web || true

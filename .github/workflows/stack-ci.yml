@@ -1,0 +1,145 @@
+# ---------------------------------------------------------------------------
+# Full-stack CI: bring the whole docker-compose.yml up and use it.
+#
+# The two other workflows test each half in isolation, which is where most bugs
+# are. This one covers the seam between them, which is where the expensive ones
+# are: an nginx proxy pointed at the wrong upstream, a CORS list that does not
+# name the frontend's origin, a VITE_API_BASE_URL baked in at build time that
+# nothing serves. None of those can fail in a unit test, and all of them look
+# like "the app is broken" to whoever hits them first.
+#
+# It runs on changes to either half, because either half can break the seam.
+# ---------------------------------------------------------------------------
+name: Stack CI
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/stack-ci.yml'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/stack-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    name: docker compose up
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # No .env file and none needed: every variable in docker-compose.yml has a
+      # default, and the defaults are demo mode. Running it exactly as a person
+      # who just cloned the repository would run it is the point of the test.
+      - name: Bring the stack up
+        run: docker compose up -d --build --wait --wait-timeout 420
+
+      - name: What is running
+        run: docker compose ps
+
+      # Postgres, not H2, and the demo seeder has run against it. The `postgres`
+      # profile defaults DEMO_ENABLED to true, so the database is populated by
+      # the time the healthcheck passes.
+      - name: The API is healthy
+        run: |
+          curl -fsS http://localhost:8080/actuator/health | tee /dev/stderr | grep -q '"status":"UP"'
+
+      - name: The web server is serving
+        run: |
+          curl -fsS http://localhost:3000/ | grep -q '<div id="root">'
+
+      # The seam. This request goes to the frontend's origin on :3000, and only
+      # arrives because nginx forwarded it to the backend container - which is
+      # the single most breakable line of configuration in the repository.
+      - name: The frontend origin proxies /api to the backend
+        run: |
+          curl -fsS http://localhost:3000/api/auth/providers | tee /dev/stderr | grep -q 'githubOAuthEnabled'
+
+      # And the OpenAPI document, through the same proxy.
+      - name: The OpenAPI document is reachable through the proxy
+        run: |
+          curl -fsS http://localhost:3000/v3/api-docs | grep -q '"openapi"'
+
+      # Sign in as the seeded administrator and read something back. This asserts
+      # the whole chain at once: bcrypt hash written by the seeder, JWT issued and
+      # signed, filter accepting it, and the repositories the seeder connected
+      # being visible to the account it made an owner of them.
+      - name: Sign in and read the seeded data
+        run: |
+          token=$(curl -fsS -X POST http://localhost:3000/api/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"admin@devflow.dev","password":"password123"}' \
+            | jq -r '.token')
+
+          if [ -z "$token" ] || [ "$token" = "null" ]; then
+            echo "::error::login returned no token"
+            exit 1
+          fi
+
+          repositories=$(curl -fsS http://localhost:3000/api/repositories \
+            -H "Authorization: Bearer $token" | jq 'length')
+          echo "connected repositories: $repositories"
+
+          # Six is what devflow.demo.repositories asks for, but the assertion is
+          # deliberately "more than none": the fixture count is a knob, and a test
+          # that fails when someone turns it down is a test about configuration
+          # rather than about whether seeding works.
+          if [ "$repositories" -lt 1 ]; then
+            echo "::error::the seeder connected no repositories"
+            exit 1
+          fi
+
+      # An unauthenticated read must be refused. A smoke test that only ever
+      # sends a valid token cannot tell a working filter from an absent one.
+      - name: An anonymous request is rejected
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/api/repositories)
+          case "$status" in
+            401|403) echo "anonymous read refused with $status" ;;
+            *) echo "::error::anonymous read returned $status - the JWT filter is not doing its job"; exit 1 ;;
+          esac
+
+      # /actuator is intentionally not proxied to the public origin, and this is
+      # the assertion that keeps it that way. Note what is being checked: not the
+      # status code. Unmatched paths fall through to the SPA, so this returns 200
+      # and a page of HTML - which is right, because /actuator/health is
+      # indistinguishable from a React Router path from nginx's side. What must
+      # not come back is the backend's answer.
+      - name: /actuator is not exposed on the public origin
+        run: |
+          body=$(curl -s http://localhost:3000/actuator/health)
+          if printf '%s' "$body" | grep -q '"status"'; then
+            echo "::error::/actuator/health is being proxied to the backend"
+            printf '%s\n' "$body"
+            exit 1
+          fi
+          printf '%s' "$body" | grep -q '<div id="root">' \
+            || { echo "::error::expected the SPA fallback, got something else"; exit 1; }
+          echo "not proxied - the SPA answered, as intended"
+
+      - name: Logs
+        if: always()
+        run: docker compose logs --no-color --tail 200
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

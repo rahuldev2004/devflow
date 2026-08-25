@@ -1,0 +1,162 @@
+# ---------------------------------------------------------------------------
+# Backend CI: compile, test, package, and prove the Docker image builds and runs.
+#
+# The test suite runs against the `test` profile - H2 in memory, mock GitHub,
+# heuristic reviewer, demo seeding off - so this workflow needs no services, no
+# secrets and no network beyond the dependency download. That is deliberate: a
+# CI run that needs a credential is a CI run that stops working for anyone who
+# forks the repository.
+# ---------------------------------------------------------------------------
+name: Backend CI
+
+on:
+  push:
+    branches: [main, master]
+    # Only when something that affects the backend changed. docker-compose.yml is
+    # in the list because it is what wires the image up.
+    paths:
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/backend-ci.yml'
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'backend/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/backend-ci.yml'
+  workflow_dispatch:
+
+# Read-only by default. Nothing here writes to the repository, and a token that
+# cannot push is a token that cannot be turned against you.
+permissions:
+  contents: read
+
+# A second push to the same branch cancels the first. Runs on stale commits are
+# wasted minutes and misleading red crosses.
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test (JDK ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: backend
+
+    strategy:
+      # One version's failure should not hide the other's result.
+      fail-fast: false
+      matrix:
+        # 21 is what pom.xml targets and what the Docker image runs. 25 is the
+        # next LTS: building on it now is how you find out a dependency broke
+        # long before the upgrade is urgent.
+        java: ['21', '25']
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK ${{ matrix.java }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          # Caches ~/.m2/repository keyed on pom.xml. Without it every run
+          # re-downloads Spring Boot, which is most of the wall-clock time.
+          cache: maven
+
+      # The wrapper is a shell script, and a checkout does not always preserve
+      # the executable bit - notably when the file was committed from Windows.
+      - name: Make the Maven wrapper executable
+        run: chmod +x ./mvnw
+
+      # ./mvnw execs the real `mvn` when one is on PATH, which it is on a GitHub
+      # runner - so this is both the developer's command and the fast path.
+      # -B for non-interactive output, -ntp to drop the download progress spam.
+      - name: Build and test
+        run: ./mvnw -B -ntp verify
+
+      # `if: always()` so a failed build still publishes why it failed. Without
+      # this the log is all you get, and Surefire's log line is a summary.
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports-jdk${{ matrix.java }}
+          path: backend/target/surefire-reports/
+          retention-days: 7
+          if-no-files-found: warn
+
+      # Only from the version that ships, so there is one artifact and no
+      # question about which JDK produced it.
+      - name: Upload the jar
+        if: matrix.java == '21'
+        uses: actions/upload-artifact@v4
+        with:
+          name: devflow-backend-jar
+          path: backend/target/devflow-backend.jar
+          retention-days: 7
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # No point building an image around a jar whose tests are red.
+    needs: test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Built and loaded, never pushed: this repository has no registry
+      # credentials and does not want any. The point is to catch a Dockerfile
+      # that has stopped building, which is a thing that happens quietly.
+      - name: Build the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: false
+          load: true
+          tags: devflow-backend:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # A built image that exits on startup is still a broken image. The `dev`
+      # profile needs nothing external, so it can actually be started here: H2 in
+      # memory, mock GitHub, and the demo seeder writing its six repositories and
+      # forty-two pull requests - which puts a good deal of the application
+      # through its paces in one step. The image defaults to the `postgres`
+      # profile, hence the override.
+      - name: Start it and wait for a healthy response
+        run: |
+          docker run -d --name devflow-ci \
+            -e SPRING_PROFILES_ACTIVE=dev \
+            -p 8080:8080 \
+            devflow-backend:ci
+
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then
+              echo "healthy after ${attempt} attempts"
+              exit 0
+            fi
+            sleep 3
+          done
+
+          echo "::error::the container never reported healthy"
+          docker logs devflow-ci
+          exit 1
+
+      # Up is not the same as working. This asks a real endpoint a real question.
+      # No token needed: /api/auth/providers is public by design, because the
+      # login screen has to know whether to offer the GitHub button before anyone
+      # has signed in.
+      - name: Check that the API answers
+        run: curl -fsS http://localhost:8080/api/auth/providers | grep -q 'githubOAuthEnabled'
+
+      - name: Container logs
+        if: always()
+        run: docker logs devflow-ci || true
