@@ -1,0 +1,38 @@
+[
+  {
+    "resource": "PaymentService.java.txt",
+    "path": "src/main/java/com/acme/payments/service/PaymentService.java"
+  },
+  {
+    "resource": "OrderProcessor.java.txt",
+    "path": "src/main/java/com/acme/orders/service/OrderProcessor.java"
+  },
+  {
+    "resource": "AuthTokenUtil.java.txt",
+    "path": "src/main/java/com/acme/identity/security/AuthTokenUtil.java"
+  },
+  {
+    "resource": "ReportBuilder.java.txt",
+    "path": "src/main/java/com/acme/reporting/ReportBuilder.java"
+  },
+  {
+    "resource": "InvoiceMapper.java.txt",
+    "path": "src/main/java/com/acme/billing/mapper/InvoiceMapper.java"
+  },
+  {
+    "resource": "UserController.java.txt",
+    "path": "src/main/java/com/acme/identity/web/UserController.java"
+  },
+  {
+    "resource": "apiClient.ts.txt",
+    "path": "src/api/apiClient.ts"
+  },
+  {
+    "resource": "formatters.ts.txt",
+    "path": "src/utils/formatters.ts"
+  },
+  {
+    "resource": "etl_job.py.txt",
+    "path": "jobs/settlement/etl_job.py"
+  }
+]

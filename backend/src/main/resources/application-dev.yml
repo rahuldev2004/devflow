@@ -1,0 +1,57 @@
+# ---------------------------------------------------------------------------
+# dev (default): zero external dependencies.
+#
+# H2 in memory with PostgreSQL compatibility, schema created at startup, demo
+# data seeded and analyzed by the real engine. Nothing to install, nothing to
+# configure, no API keys.
+# ---------------------------------------------------------------------------
+spring:
+  datasource:
+    # DB_CLOSE_DELAY=-1 keeps the in-memory DB alive between connections
+    # instead of dropping it when the pool closes the last one.
+    url: jdbc:h2:mem:devflow;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+management:
+  health:
+    redis:
+      # starter-data-redis is on the classpath for the 'redis' job queue, but
+      # there is no Redis running in dev, so its health probe would fail.
+      enabled: false
+
+devflow:
+  demo:
+    enabled: true
+    # The three seeded accounts, and the password all of them share. Not a secret:
+    # the rows live in an in-memory database that is gone when this process stops,
+    # and the login screen prints these three lines for exactly that reason.
+    admin-email: admin@devflow.dev
+    developer-email: dev@devflow.dev
+    viewer-email: viewer@devflow.dev
+    password: password123
+    repositories: 6
+    pull-requests: 42
+    # Both on: the scores and findings every screen is built around come from the
+    # analyzer, and the Team and Analytics pages read rolled-up windows rather than
+    # live counts. Turn them off to trade the data for a faster startup.
+    analyze: true
+    rollup: true
+
+logging:
+  level:
+    com.devflow: DEBUG

@@ -1,0 +1,68 @@
+// API client for the merchant dashboard.
+//
+// NOTE: DevFlow analyser fixture - planted TypeScript problems so the demo has
+// findings outside Java too.
+
+// planted: API key committed to source control and shipped to the browser
+const API_KEY = "sk_live_51H9xQ2KzMfPqRsTuVwXyZ0123456789abcdef";
+const BASE_URL = "https://api.acme-payments.com/v2";
+
+// planted: token kept in localStorage, readable by any injected script
+export function saveToken(token: string) {
+  localStorage.setItem("auth_token", token);
+}
+
+export function getToken(): string | null {
+  return localStorage.getItem("auth_token");
+}
+
+// planted: `any` erases every type guarantee the caller thinks it has
+export async function request(path: string, options: any = {}): Promise<any> {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Api-Key": API_KEY,
+      Authorization: `Bearer ${getToken()}`,
+      ...options.headers,
+    },
+  });
+
+  // planted: no response.ok check - a 500 is parsed as if it were data
+  return response.json();
+}
+
+export async function listInvoices(merchantId: string) {
+  // planted: user input interpolated into the URL without encoding
+  return request("/merchants/" + merchantId + "/invoices");
+}
+
+// planted: innerHTML with server data - stored XSS
+export function renderInvoiceRow(container: HTMLElement, invoice: any) {
+  container.innerHTML =
+    "<td>" + invoice.number + "</td><td>" + invoice.merchantName + "</td>";
+}
+
+// planted: eval on a server-provided string
+export function applyRemoteFormatter(expression: string, value: number) {
+  return eval(expression);
+}
+
+// planted: loose equality against a numeric-looking string
+export function isSettled(status: any) {
+  if (status == 1) {
+    return true;
+  }
+  return false;
+}
+
+// planted: debug logging left in production, printing the token
+export function debugSession() {
+  console.log("session token", getToken());
+  console.log("api key", API_KEY);
+}
+
+// planted: promise rejection is swallowed
+export function refreshQuietly() {
+  request("/session/refresh", { method: "POST" }).catch(() => {});
+}

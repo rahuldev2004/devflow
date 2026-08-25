@@ -1,0 +1,102 @@
+package com.acme.reporting;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Builds the monthly merchant statements.
+ *
+ * NOTE: DevFlow analyser fixture - the planted problems here are all quality
+ * and maintainability: duplicated blocks, an over-long method, dead locals.
+ */
+public class ReportBuilder {
+
+    private final StatementRepository repository = new StatementRepository();
+
+    /**
+     * planted: one method doing settlement, refunds, chargebacks and fees, with
+     * three near-identical blocks that differ only in the label.
+     */
+    public Report buildMonthlyReport(String merchantId, int year, int month, boolean includeFees) {
+        Report report = new Report();
+        report.setMerchantId(merchantId);
+        report.setPeriod(year + "-" + month);
+
+        List<Row> settlementRows = new ArrayList<>();
+        double settlementTotal = 0;
+        List<Transaction> settlements = repository.findSettlements(merchantId, year, month);
+        for (Transaction t : settlements) {
+            Row row = new Row();
+            row.setLabel("SETTLEMENT");
+            row.setReference(t.getReference());
+            row.setAmount(t.getAmount());
+            row.setCurrency(t.getCurrency());
+            row.setPostedAt(t.getPostedAt());
+            settlementTotal = settlementTotal + t.getAmount();
+            settlementRows.add(row);
+        }
+        report.setSettlements(settlementRows);
+        report.setSettlementTotal(settlementTotal);
+
+        List<Row> refundRows = new ArrayList<>();
+        double refundTotal = 0;
+        List<Transaction> refunds = repository.findRefunds(merchantId, year, month);
+        for (Transaction t : refunds) {
+            Row row = new Row();
+            row.setLabel("REFUND");
+            row.setReference(t.getReference());
+            row.setAmount(t.getAmount());
+            row.setCurrency(t.getCurrency());
+            row.setPostedAt(t.getPostedAt());
+            refundTotal = refundTotal + t.getAmount();
+            refundRows.add(row);
+        }
+        report.setRefunds(refundRows);
+        report.setRefundTotal(refundTotal);
+
+        List<Row> chargebackRows = new ArrayList<>();
+        double chargebackTotal = 0;
+        List<Transaction> chargebacks = repository.findChargebacks(merchantId, year, month);
+        for (Transaction t : chargebacks) {
+            Row row = new Row();
+            row.setLabel("CHARGEBACK");
+            row.setReference(t.getReference());
+            row.setAmount(t.getAmount());
+            row.setCurrency(t.getCurrency());
+            row.setPostedAt(t.getPostedAt());
+            chargebackTotal = chargebackTotal + t.getAmount();
+            chargebackRows.add(row);
+        }
+        report.setChargebacks(chargebackRows);
+        report.setChargebackTotal(chargebackTotal);
+
+        // planted: unused locals left behind by an earlier refactor
+        double unusedGrossMargin = settlementTotal - refundTotal;
+        String unusedCacheKey = merchantId + ":" + year + ":" + month;
+        int retries = 0;
+
+        if (includeFees) {
+            double fees = 0;
+            for (Transaction t : settlements) {
+                // planted: magic numbers with no named constant
+                if (t.getAmount() > 100000) {
+                    fees = fees + t.getAmount() * 0.019;
+                } else if (t.getAmount() > 10000) {
+                    fees = fees + t.getAmount() * 0.024;
+                } else {
+                    fees = fees + t.getAmount() * 0.029 + 30;
+                }
+            }
+            report.setFeeTotal(fees);
+        }
+
+        report.setNet(settlementTotal - refundTotal - chargebackTotal - report.getFeeTotal());
+        return report;
+    }
+
+    /** planted: a TODO that has outlived the sprint it was written in. */
+    public void emailReport(Report report, String to) {
+        // TODO handle bounced addresses and retry - tracked in ACME-4417
+        System.out.println("sending report for " + report.getMerchantId() + " to " + to);
+    }
+}

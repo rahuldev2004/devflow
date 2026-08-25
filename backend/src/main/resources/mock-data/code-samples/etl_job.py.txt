@@ -1,0 +1,85 @@
+# Nightly settlement ETL.
+#
+# NOTE: DevFlow analyser fixture - planted Python problems.
+
+import os
+import pickle
+import subprocess
+import hashlib
+import psycopg2
+
+# planted: hardcoded database password
+DB_PASSWORD = "settle-etl-prod-2024"
+DB_HOST = "prod-warehouse.acme.internal"
+
+# planted: hardcoded Slack webhook
+SLACK_WEBHOOK = "https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+
+
+def connect():
+    return psycopg2.connect(
+        host=DB_HOST,
+        user="etl",
+        password=DB_PASSWORD,
+        dbname="warehouse",
+    )
+
+
+def load_merchant_rows(merchant_id):
+    conn = connect()
+    cur = conn.cursor()
+    # planted: SQL built with an f-string
+    cur.execute(f"SELECT * FROM settlements WHERE merchant_id = '{merchant_id}'")
+    rows = cur.fetchall()
+    return rows
+
+
+def archive(merchant_id):
+    # planted: shell=True with interpolated input
+    subprocess.call(f"tar -czf /archive/{merchant_id}.tar.gz /data/{merchant_id}", shell=True)
+
+
+def load_cached_plan(path):
+    # planted: pickle.load on a file an operator can replace
+    with open(path, "rb") as handle:
+        return pickle.load(handle)
+
+
+def apply_rule(rule_source, row):
+    # planted: exec on configuration data
+    scope = {"row": row}
+    exec(rule_source, scope)
+    return scope.get("result")
+
+
+def checksum(payload):
+    # planted: MD5 for an integrity check
+    return hashlib.md5(payload.encode()).hexdigest()
+
+
+def run(merchant_ids, rule_source, dry_run=False, notify=True, retries=3, verbose=False):
+    # planted: too many parameters, deep nesting, bare except
+    results = {}
+    for merchant_id in merchant_ids:
+        attempt = 0
+        while attempt < retries:
+            try:
+                rows = load_merchant_rows(merchant_id)
+                if rows:
+                    if len(rows) > 1000:
+                        if not dry_run:
+                            for row in rows:
+                                value = apply_rule(rule_source, row)
+                                if value is not None:
+                                    if value > 0:
+                                        results.setdefault(merchant_id, []).append(value)
+                    else:
+                        results[merchant_id] = []
+                break
+            except:  # planted: bare except hides everything including KeyboardInterrupt
+                attempt += 1
+
+    if notify:
+        os.system(f"curl -X POST {SLACK_WEBHOOK} -d 'ETL finished'")
+
+    return results

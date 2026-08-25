@@ -1,0 +1,177 @@
+# ---------------------------------------------------------------------------
+# Common configuration. Profile-specific overrides live in
+# application-{dev,postgres,prod}.yml.
+#
+# The default profile is 'dev', which runs entirely in-memory (H2) with seeded
+# demo data, so `./mvnw spring-boot:run` needs no Docker, no Postgres and no
+# API keys.
+# ---------------------------------------------------------------------------
+spring:
+  application:
+    name: devflow-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+  jpa:
+    open-in-view: false   # fail loudly on lazy loading outside a transaction
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    # Every error response is produced by GlobalExceptionHandler, so Boot's
+    # default error attributes would only ever leak internals.
+    include-message: never
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+
+devflow:
+  jwt:
+    secret: ${JWT_SECRET:dev-only-secret-please-change-me-before-deploying-anywhere-min-32-bytes}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}   # 24h
+
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}
+
+  # --- Integrations -------------------------------------------------------
+  # Each integration is an interface with a mock and a live implementation,
+  # selected by these properties. Set a real credential and flip the mode;
+  # no application code changes.
+  integrations:
+    github: ${GITHUB_MODE:mock}       # mock | rest
+    ai: ${AI_MODE:heuristic}          # heuristic | llm
+
+  github:
+    client-id: ${GITHUB_CLIENT_ID:}
+    client-secret: ${GITHUB_CLIENT_SECRET:}
+    webhook-secret: ${GITHUB_WEBHOOK_SECRET:devflow-local-webhook-secret}
+    api-base-url: ${GITHUB_API_BASE_URL:https://api.github.com}
+    # Where GitHub delivers webhooks. For real deliveries this has to be publicly
+    # reachable - during local development, point it at an ngrok tunnel.
+    webhook-callback-url: ${GITHUB_WEBHOOK_CALLBACK_URL:http://localhost:8080/api/webhooks/github}
+    # Fallback personal access token, used when the calling user has not linked
+    # a GitHub account. Only relevant when integrations.github=rest.
+    token: ${GITHUB_TOKEN:}
+    timeout-seconds: 15
+
+  ai:
+    provider: ${AI_PROVIDER:anthropic}       # anthropic | openai
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:claude-sonnet-5}
+    # Blank means "derive it from provider". Set it to route model traffic
+    # through an internal gateway without touching any code.
+    base-url: ${AI_BASE_URL:}
+    # Worst-first, so the cap drops the findings least worth explaining.
+    max-findings-per-review: 25
+    timeout-seconds: 30
+    max-tokens: 4096
+    # Low on purpose: this is classification and explanation, and a creative
+    # reviewer is one that invents a line number.
+    temperature: 0.2
+
+  # --- Browser side of the GitHub OAuth handoff ---------------------------
+  # After GitHub authenticates the user, the browser is sent to this frontend
+  # route with a single-use code (never the JWT itself - that would put a bearer
+  # token in browser history and in the Referer header). The route POSTs the code
+  # to /api/auth/oauth/exchange to get the real token.
+  oauth2:
+    frontend-redirect-uri: ${OAUTH2_FRONTEND_REDIRECT_URI:http://localhost:5173/oauth/callback}
+    handoff-ttl-seconds: 60
+
+  # --- Asynchronous analysis (blueprint 17) -------------------------------
+  jobs:
+    queue: ${JOB_QUEUE:memory}        # memory | redis
+    workers: ${JOB_WORKERS:2}
+    max-attempts: 3
+
+  # --- Analyzer thresholds (blueprint 8) ----------------------------------
+  analyzer:
+    max-method-lines: 50
+    max-file-lines: 600
+    max-nesting-depth: 4
+    max-cyclomatic-complexity: 12
+    max-method-parameters: 5
+    min-duplicate-block-lines: 6
+    max-dependencies: 8
+    max-line-length: 160
+    # Noise caps. A single generated file can otherwise bury every real finding.
+    max-findings-per-file: 40
+    max-findings-per-review: 300
+    max-file-bytes: 512000
+    # Penalty per finding, subtracted from that dimension's 100.
+    severity-weights:
+      critical: 25
+      high: 12
+      medium: 5
+      low: 2
+      info: 0
+    # How the four dimensions combine into the overall score. Security counts
+    # most: a leaked credential is not a matter of taste.
+    score-weights:
+      quality: 25
+      security: 35
+      performance: 20
+      maintainability: 20
+
+  # --- Analytics and the nightly metrics rollup (blueprint 12) -------------
+  analytics:
+    # How far back the dashboard's two trend charts reach.
+    trend-window-days: 30
+    top-rules: 10
+    top-vulnerabilities: 8
+    # Windows of history on the developer page. 12 weeks is a quarter.
+    developer-history-windows: 12
+    # Six fields - Spring's cron has a seconds column, unlike crontab's five.
+    # 02:20 rather than 02:00: the round hour is where every other scheduled job
+    # in the world already is.
+    rollup-cron: ${METRICS_ROLLUP_CRON:0 20 2 * * *}
+    # Each run recomputes the current and the previous window of every period
+    # listed here. Trimming the list makes the job cheaper and the corresponding
+    # period selector on the team page empty.
+    rollup-periods:
+      - DAILY
+      - WEEKLY
+      - MONTHLY
+    # What counts as a full week's throughput, in merged-pull-request equivalents,
+    # for the productivity score. Not a target anybody is measured against - it is
+    # the denominator that stops the score being unbounded.
+    productivity-throughput-target: 12
+
+  # --- Rate limiting (blueprint 21) ---------------------------------------
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    requests-per-minute: 120
+    auth-requests-per-minute: 10   # brute-force protection on /api/auth/**
+    # Bounds the limiter's own memory: an attacker chooses how many client
+    # addresses there are. Past this, new clients pass through unlimited rather
+    # than being locked out.
+    max-tracked-clients: 10000
+    # Leave false unless every request genuinely arrives through a proxy that
+    # overwrites X-Forwarded-For. Trusting a header the client can set turns a
+    # per-client limit into no limit.
+    trust-forwarded-for: ${RATE_LIMIT_TRUST_FORWARDED_FOR:false}
+
+logging:
+  level:
+    com.devflow: ${LOG_LEVEL:INFO}
+    org.springframework.security: ${SECURITY_LOG_LEVEL:WARN}

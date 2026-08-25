@@ -1,0 +1,65 @@
+package com.acme.billing.mapper;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
+/**
+ * Maps invoice entities to the shape the billing UI consumes.
+ *
+ * NOTE: DevFlow analyser fixture - this file is deliberately clean. A dashboard
+ * where every file is red looks fabricated; the demo needs high-scoring files
+ * too.
+ */
+public final class InvoiceMapper {
+
+    private static final int DUE_DAYS_STANDARD = 30;
+    private static final int DUE_DAYS_ENTERPRISE = 45;
+
+    private InvoiceMapper() {
+        // utility class
+    }
+
+    public static InvoiceView toView(Invoice invoice) {
+        Objects.requireNonNull(invoice, "invoice");
+
+        return InvoiceView.builder()
+                .id(invoice.getId())
+                .number(invoice.getNumber())
+                .merchantName(invoice.getMerchant().getDisplayName())
+                .issuedOn(invoice.getIssuedOn())
+                .dueOn(dueDate(invoice))
+                .currency(invoice.getCurrency())
+                .subtotal(invoice.getSubtotal())
+                .tax(invoice.getTax())
+                .total(invoice.getTotal())
+                .status(invoice.getStatus().name())
+                .lines(toLineViews(invoice.getLines()))
+                .build();
+    }
+
+    public static List<InvoiceView> toViews(List<Invoice> invoices) {
+        return invoices.stream()
+                .map(InvoiceMapper::toView)
+                .collect(Collectors.toList());
+    }
+
+    private static List<InvoiceLineView> toLineViews(List<InvoiceLine> lines) {
+        return lines.stream()
+                .map(line -> InvoiceLineView.builder()
+                        .description(line.getDescription())
+                        .quantity(line.getQuantity())
+                        .unitPrice(line.getUnitPrice())
+                        .lineTotal(line.getUnitPrice() * line.getQuantity())
+                        .build())
+                .collect(Collectors.toList());
+    }
+
+    private static LocalDate dueDate(Invoice invoice) {
+        int dueDays = invoice.getMerchant().isEnterprise()
+                ? DUE_DAYS_ENTERPRISE
+                : DUE_DAYS_STANDARD;
+        return invoice.getIssuedOn().plusDays(dueDays);
+    }
+}

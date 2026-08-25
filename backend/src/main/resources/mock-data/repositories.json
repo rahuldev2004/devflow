@@ -1,0 +1,146 @@
+[
+  {
+    "id": 800100001,
+    "name": "payments-api",
+    "full_name": "acme-corp/payments-api",
+    "owner": {
+      "id": 70001,
+      "login": "acme-corp",
+      "type": "Organization"
+    },
+    "description": "Payment processing and gateway integration",
+    "html_url": "https://github.com/acme-corp/payments-api",
+    "clone_url": "https://github.com/acme-corp/payments-api.git",
+    "default_branch": "main",
+    "language": "Java",
+    "private": true,
+    "stargazers_count": 12,
+    "forks_count": 3,
+    "open_issues_count": 4,
+    "permissions": {
+      "admin": true,
+      "push": true,
+      "pull": true
+    }
+  },
+  {
+    "id": 800100002,
+    "name": "identity-service",
+    "full_name": "acme-corp/identity-service",
+    "owner": {
+      "id": 70001,
+      "login": "acme-corp",
+      "type": "Organization"
+    },
+    "description": "Authentication and authorization microservice",
+    "html_url": "https://github.com/acme-corp/identity-service",
+    "clone_url": "https://github.com/acme-corp/identity-service.git",
+    "default_branch": "main",
+    "language": "Java",
+    "private": true,
+    "stargazers_count": 8,
+    "forks_count": 2,
+    "open_issues_count": 6,
+    "permissions": {
+      "admin": true,
+      "push": true,
+      "pull": true
+    }
+  },
+  {
+    "id": 800100003,
+    "name": "merchant-dashboard",
+    "full_name": "acme-corp/merchant-dashboard",
+    "owner": {
+      "id": 70001,
+      "login": "acme-corp",
+      "type": "Organization"
+    },
+    "description": "React frontend for merchant portal",
+    "html_url": "https://github.com/acme-corp/merchant-dashboard",
+    "clone_url": "https://github.com/acme-corp/merchant-dashboard.git",
+    "default_branch": "main",
+    "language": "TypeScript",
+    "private": true,
+    "stargazers_count": 15,
+    "forks_count": 1,
+    "open_issues_count": 3,
+    "permissions": {
+      "admin": true,
+      "push": true,
+      "pull": true
+    }
+  },
+  {
+    "id": 800100004,
+    "name": "data-pipelines",
+    "full_name": "acme-corp/data-pipelines",
+    "owner": {
+      "id": 70001,
+      "login": "acme-corp",
+      "type": "Organization"
+    },
+    "description": "ETL jobs and analytics aggregation",
+    "html_url": "https://github.com/acme-corp/data-pipelines",
+    "clone_url": "https://github.com/acme-corp/data-pipelines.git",
+    "default_branch": "main",
+    "language": "Python",
+    "private": true,
+    "stargazers_count": 5,
+    "forks_count": 1,
+    "open_issues_count": 2,
+    "permissions": {
+      "admin": true,
+      "push": true,
+      "pull": true
+    }
+  },
+  {
+    "id": 800100005,
+    "name": "orders-service",
+    "full_name": "acme-corp/orders-service",
+    "owner": {
+      "id": 70001,
+      "login": "acme-corp",
+      "type": "Organization"
+    },
+    "description": "Order management and fulfilment routing",
+    "html_url": "https://github.com/acme-corp/orders-service",
+    "clone_url": "https://github.com/acme-corp/orders-service.git",
+    "default_branch": "main",
+    "language": "Java",
+    "private": true,
+    "stargazers_count": 7,
+    "forks_count": 2,
+    "open_issues_count": 5,
+    "permissions": {
+      "admin": true,
+      "push": true,
+      "pull": true
+    }
+  },
+  {
+    "id": 800100006,
+    "name": "reporting-engine",
+    "full_name": "acme-corp/reporting-engine",
+    "owner": {
+      "id": 70001,
+      "login": "acme-corp",
+      "type": "Organization"
+    },
+    "description": "Statement generation and analytics",
+    "html_url": "https://github.com/acme-corp/reporting-engine",
+    "clone_url": "https://github.com/acme-corp/reporting-engine.git",
+    "default_branch": "main",
+    "language": "Java",
+    "private": true,
+    "stargazers_count": 4,
+    "forks_count": 0,
+    "open_issues_count": 1,
+    "permissions": {
+      "admin": true,
+      "push": true,
+      "pull": true
+    }
+  }
+]

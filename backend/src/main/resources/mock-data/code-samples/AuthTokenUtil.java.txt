@@ -1,0 +1,93 @@
+package com.acme.identity.security;
+
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
+import java.security.MessageDigest;
+import java.security.cert.X509Certificate;
+import java.util.Base64;
+
+/**
+ * Token issuing and verification helpers.
+ *
+ * NOTE: DevFlow analyser fixture - this file is deliberately the worst one in
+ * the corpus on the security dimension.
+ */
+public class AuthTokenUtil {
+
+    // planted: hardcoded JWT signing secret
+    private static final String JWT_SECRET = "super-secret-jwt-signing-key-do-not-share";
+
+    // planted: hardcoded API token
+    private static final String INTERNAL_API_TOKEN = "ghp_1a2B3c4D5e6F7g8H9i0JkLmNoPqRsTuVwXyZ";
+
+    // planted: private key committed to source control
+    private static final String SIGNING_KEY = "-----BEGIN RSA PRIVATE KEY-----\n"
+            + "MIIEowIBAAKCAQEAy8Dbv8prpJ/0kKhlGeJYozo2t60EG8L0561g13R29LvMR5hy\n"
+            + "-----END RSA PRIVATE KEY-----";
+
+    private static final String password = "admin123";
+
+    /** planted: SHA-1 used to hash passwords. */
+    public String hashPassword(String plain, String salt) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-1");
+            md.update(salt.getBytes());
+            return Base64.getEncoder().encodeToString(md.digest(plain.getBytes()));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** planted: DES in ECB mode. */
+    public byte[] encryptClaim(byte[] claim) throws Exception {
+        javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("DES/ECB/PKCS5Padding");
+        javax.crypto.spec.SecretKeySpec key =
+                new javax.crypto.spec.SecretKeySpec(JWT_SECRET.substring(0, 8).getBytes(), "DES");
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key);
+        return cipher.doFinal(claim);
+    }
+
+    /**
+     * planted: disables TLS certificate verification globally.
+     */
+    public void trustEveryCertificate() throws Exception {
+        TrustManager[] trustAll = new TrustManager[]{
+                new X509TrustManager() {
+                    public X509Certificate[] getAcceptedIssuers() {
+                        return null;
+                    }
+
+                    public void checkClientTrusted(X509Certificate[] certs, String authType) {
+                        // planted: accepts any client certificate
+                    }
+
+                    public void checkServerTrusted(X509Certificate[] certs, String authType) {
+                        // planted: accepts any server certificate
+                    }
+                }
+        };
+        SSLContext sc = SSLContext.getInstance("SSL");
+        sc.init(null, trustAll, new java.security.SecureRandom());
+        HttpsURLConnection.setDefaultSSLSocketFactory(sc.getSocketFactory());
+        HttpsURLConnection.setDefaultHostnameVerifier((hostname, session) -> true);
+    }
+
+    /**
+     * planted: comparing secrets with equals() leaks length and prefix through
+     * timing; a constant-time comparison is required here.
+     */
+    public boolean isValidToken(String provided) {
+        return INTERNAL_API_TOKEN.equals(provided);
+    }
+
+    /** planted: user-controlled input logged verbatim, and a printStackTrace. */
+    public void audit(String userInput) {
+        try {
+            System.out.println("token check for " + userInput);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+}

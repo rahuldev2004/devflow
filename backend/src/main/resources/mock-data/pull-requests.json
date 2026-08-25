@@ -1,0 +1,462 @@
+{
+  "acme-corp/payments-api": [
+    {
+      "number": 142,
+      "title": "Add idempotency keys to the charge endpoint",
+      "body": "Duplicate webhooks were double-charging cards. Adds a request-scoped idempotency key and a uniqueness check before the gateway call.",
+      "author": "rahul-verma",
+      "state": "merged",
+      "branch": "feature/charge-idempotency",
+      "openedDaysAgo": 52,
+      "mergedDaysAgo": 50,
+      "files": ["PaymentService.java.txt", "InvoiceMapper.java.txt"]
+    },
+    {
+      "number": 146,
+      "title": "Fix currency rounding on partial refunds",
+      "body": "Partial refunds in JPY were rounding to the wrong minor unit.",
+      "author": "arjun-mehta",
+      "state": "merged",
+      "branch": "fix/jpy-refund-rounding",
+      "openedDaysAgo": 45,
+      "mergedDaysAgo": 43,
+      "files": ["PaymentService.java.txt"]
+    },
+    {
+      "number": 151,
+      "title": "Introduce the batch settlement processor",
+      "body": "Processes a merchant's pending charges in one pass instead of one request per charge.",
+      "author": "rahul-verma",
+      "state": "merged",
+      "branch": "feature/batch-settlement",
+      "openedDaysAgo": 38,
+      "mergedDaysAgo": 34,
+      "files": ["PaymentService.java.txt", "UserController.java.txt"]
+    },
+    {
+      "number": 155,
+      "title": "Bump jackson-databind from 2.15.2 to 2.17.1",
+      "body": "Automated dependency update.",
+      "author": "dependabot[bot]",
+      "state": "merged",
+      "branch": "dependabot/maven/jackson-databind-2.17.1",
+      "openedDaysAgo": 30,
+      "mergedDaysAgo": 30,
+      "files": ["InvoiceMapper.java.txt"]
+    },
+    {
+      "number": 158,
+      "title": "Cache gateway tokens between charges",
+      "body": "Closed in favour of the shared token cache in identity-service.",
+      "author": "lisa-chen",
+      "state": "closed",
+      "branch": "feature/gateway-token-cache",
+      "openedDaysAgo": 24,
+      "closedDaysAgo": 21,
+      "files": ["PaymentService.java.txt"]
+    },
+    {
+      "number": 163,
+      "title": "Add the merchant statement mapper",
+      "body": "Maps invoices to the shape the billing UI consumes.",
+      "author": "priya-sharma",
+      "state": "merged",
+      "branch": "feature/statement-mapper",
+      "openedDaysAgo": 17,
+      "mergedDaysAgo": 15,
+      "files": ["InvoiceMapper.java.txt"]
+    },
+    {
+      "number": 167,
+      "title": "Support 3DS challenge callbacks",
+      "body": "Handles the redirect back from the issuer's challenge page.",
+      "author": "arjun-mehta",
+      "state": "open",
+      "branch": "feature/3ds-callbacks",
+      "openedDaysAgo": 9,
+      "files": ["PaymentService.java.txt", "UserController.java.txt"]
+    },
+    {
+      "number": 170,
+      "title": "Move receipt export to a background worker",
+      "body": "The synchronous export was timing out for merchants with more than 10k receipts.",
+      "author": "rahul-verma",
+      "state": "open",
+      "branch": "refactor/async-receipt-export",
+      "openedDaysAgo": 4,
+      "files": ["PaymentService.java.txt"]
+    },
+    {
+      "number": 172,
+      "title": "WIP: split PaymentService into charge and refund services",
+      "body": "Opening early for feedback on the seam. Not ready to merge.",
+      "author": "rahul-verma",
+      "state": "draft",
+      "branch": "refactor/split-payment-service",
+      "openedDaysAgo": 1,
+      "files": ["PaymentService.java.txt", "InvoiceMapper.java.txt"]
+    }
+  ],
+  "acme-corp/identity-service": [
+    {
+      "number": 88,
+      "title": "Rotate signing keys on deploy",
+      "body": "Reads the signing key from the secret store instead of the bundled config.",
+      "author": "priya-sharma",
+      "state": "merged",
+      "branch": "feature/key-rotation",
+      "openedDaysAgo": 58,
+      "mergedDaysAgo": 55,
+      "files": ["AuthTokenUtil.java.txt"]
+    },
+    {
+      "number": 91,
+      "title": "Add the user search endpoint",
+      "body": "Admin console needs to look users up by name fragment.",
+      "author": "arjun-mehta",
+      "state": "merged",
+      "branch": "feature/user-search",
+      "openedDaysAgo": 47,
+      "mergedDaysAgo": 45,
+      "files": ["UserController.java.txt"]
+    },
+    {
+      "number": 95,
+      "title": "Harden password hashing",
+      "body": "Closed: superseded by #103, which moves hashing into the shared crypto module.",
+      "author": "rahul-verma",
+      "state": "closed",
+      "branch": "fix/password-hashing",
+      "openedDaysAgo": 40,
+      "closedDaysAgo": 36,
+      "files": ["AuthTokenUtil.java.txt"]
+    },
+    {
+      "number": 99,
+      "title": "Allow admins to delete accounts",
+      "body": "Adds the delete endpoint the compliance team asked for.",
+      "author": "lisa-chen",
+      "state": "merged",
+      "branch": "feature/account-deletion",
+      "openedDaysAgo": 33,
+      "mergedDaysAgo": 31,
+      "files": ["UserController.java.txt", "InvoiceMapper.java.txt"]
+    },
+    {
+      "number": 103,
+      "title": "Add mTLS to internal service calls",
+      "body": "Internal calls now present a client certificate.",
+      "author": "priya-sharma",
+      "state": "merged",
+      "branch": "feature/internal-mtls",
+      "openedDaysAgo": 22,
+      "mergedDaysAgo": 19,
+      "files": ["AuthTokenUtil.java.txt"]
+    },
+    {
+      "number": 107,
+      "title": "Return a paginated user list",
+      "body": "The unbounded list endpoint is timing out in staging.",
+      "author": "rahul-verma",
+      "state": "open",
+      "branch": "fix/paginate-user-list",
+      "openedDaysAgo": 12,
+      "files": ["UserController.java.txt"]
+    },
+    {
+      "number": 109,
+      "title": "Fix token comparison timing",
+      "body": "Switches the internal token check to a constant-time comparison.",
+      "author": "priya-sharma",
+      "state": "open",
+      "branch": "fix/constant-time-token-compare",
+      "openedDaysAgo": 6,
+      "files": ["AuthTokenUtil.java.txt"]
+    },
+    {
+      "number": 111,
+      "title": "Draft: publish an OIDC discovery document",
+      "body": "Groundwork for third-party integrations.",
+      "author": "arjun-mehta",
+      "state": "draft",
+      "branch": "feature/oidc-discovery",
+      "openedDaysAgo": 2,
+      "files": ["AuthTokenUtil.java.txt", "UserController.java.txt"]
+    }
+  ],
+  "acme-corp/merchant-dashboard": [
+    {
+      "number": 204,
+      "title": "Migrate the invoice table to TanStack Query",
+      "body": "Replaces the hand-rolled fetch effects with query hooks.",
+      "author": "lisa-chen",
+      "state": "merged",
+      "branch": "refactor/tanstack-invoices",
+      "openedDaysAgo": 50,
+      "mergedDaysAgo": 48,
+      "files": ["apiClient.ts.txt", "formatters.ts.txt"]
+    },
+    {
+      "number": 209,
+      "title": "Add INR currency formatting",
+      "body": "Indian merchants were seeing US grouping on amounts.",
+      "author": "aisha-khan",
+      "state": "merged",
+      "branch": "feature/inr-formatting",
+      "openedDaysAgo": 41,
+      "mergedDaysAgo": 40,
+      "files": ["formatters.ts.txt"]
+    },
+    {
+      "number": 213,
+      "title": "Render invoice rows from the shared row builder",
+      "body": "Removes the duplicated markup between the list and the detail view.",
+      "author": "lisa-chen",
+      "state": "merged",
+      "branch": "refactor/shared-row-builder",
+      "openedDaysAgo": 28,
+      "mergedDaysAgo": 25,
+      "files": ["apiClient.ts.txt"]
+    },
+    {
+      "number": 217,
+      "title": "Add remote formatter rules",
+      "body": "Closed after review: evaluating server-supplied expressions in the browser is not something we want to ship.",
+      "author": "arjun-mehta",
+      "state": "closed",
+      "branch": "feature/remote-formatters",
+      "openedDaysAgo": 20,
+      "closedDaysAgo": 18,
+      "files": ["apiClient.ts.txt"]
+    },
+    {
+      "number": 221,
+      "title": "Dark mode for the statement view",
+      "body": "Follows the tokens already defined in the design system.",
+      "author": "aisha-khan",
+      "state": "merged",
+      "branch": "feature/statement-dark-mode",
+      "openedDaysAgo": 13,
+      "mergedDaysAgo": 11,
+      "files": ["formatters.ts.txt"]
+    },
+    {
+      "number": 224,
+      "title": "Refresh the session on a 401",
+      "body": "Users were being bounced to login mid-session.",
+      "author": "lisa-chen",
+      "state": "open",
+      "branch": "fix/session-refresh",
+      "openedDaysAgo": 5,
+      "files": ["apiClient.ts.txt"]
+    },
+    {
+      "number": 226,
+      "title": "Truncate long merchant names in the header",
+      "body": "Names over 40 characters were pushing the nav out of the viewport.",
+      "author": "aisha-khan",
+      "state": "open",
+      "branch": "fix/truncate-merchant-name",
+      "openedDaysAgo": 2,
+      "files": ["formatters.ts.txt"]
+    }
+  ],
+  "acme-corp/data-pipelines": [
+    {
+      "number": 57,
+      "title": "Nightly settlement ETL",
+      "body": "First cut of the settlement warehouse load.",
+      "author": "rahul-verma",
+      "state": "merged",
+      "branch": "feature/settlement-etl",
+      "openedDaysAgo": 56,
+      "mergedDaysAgo": 53,
+      "files": ["etl_job.py.txt"]
+    },
+    {
+      "number": 60,
+      "title": "Archive processed merchant files",
+      "body": "Keeps the landing bucket from growing without bound.",
+      "author": "arjun-mehta",
+      "state": "merged",
+      "branch": "feature/archive-processed",
+      "openedDaysAgo": 44,
+      "mergedDaysAgo": 42,
+      "files": ["etl_job.py.txt"]
+    },
+    {
+      "number": 63,
+      "title": "Make transform rules configurable",
+      "body": "Analysts want to change the rule without a deploy.",
+      "author": "arjun-mehta",
+      "state": "merged",
+      "branch": "feature/configurable-rules",
+      "openedDaysAgo": 31,
+      "mergedDaysAgo": 28,
+      "files": ["etl_job.py.txt"]
+    },
+    {
+      "number": 66,
+      "title": "Post a Slack notice when the load finishes",
+      "body": "Closed: moved to the platform alerting pipeline instead.",
+      "author": "rahul-verma",
+      "state": "closed",
+      "branch": "feature/slack-notice",
+      "openedDaysAgo": 21,
+      "closedDaysAgo": 19,
+      "files": ["etl_job.py.txt"]
+    },
+    {
+      "number": 69,
+      "title": "Chunk large merchant loads",
+      "body": "Merchants with more than a million rows are exhausting the worker's memory.",
+      "author": "priya-sharma",
+      "state": "open",
+      "branch": "perf/chunked-loads",
+      "openedDaysAgo": 10,
+      "files": ["etl_job.py.txt"]
+    },
+    {
+      "number": 71,
+      "title": "Replace the pickle plan cache with JSON",
+      "body": "The cache file is operator-writable, so unpickling it is a code-execution path.",
+      "author": "rahul-verma",
+      "state": "open",
+      "branch": "fix/json-plan-cache",
+      "openedDaysAgo": 3,
+      "files": ["etl_job.py.txt"]
+    }
+  ],
+  "acme-corp/orders-service": [
+    {
+      "number": 118,
+      "title": "Introduce the fulfilment routing table",
+      "body": "Replaces the routing if-chain that had grown past readability.",
+      "author": "arjun-mehta",
+      "state": "merged",
+      "branch": "feature/routing-table",
+      "openedDaysAgo": 54,
+      "mergedDaysAgo": 51,
+      "files": ["OrderProcessor.java.txt"]
+    },
+    {
+      "number": 122,
+      "title": "Discount stacking rules",
+      "body": "Applies percentage discounts in a defined order rather than whatever the query returned.",
+      "author": "rahul-verma",
+      "state": "merged",
+      "branch": "feature/discount-stacking",
+      "openedDaysAgo": 43,
+      "mergedDaysAgo": 41,
+      "files": ["OrderProcessor.java.txt", "InvoiceMapper.java.txt"]
+    },
+    {
+      "number": 126,
+      "title": "Detect duplicate SKUs in a cart",
+      "body": "Warns the customer instead of silently merging the lines.",
+      "author": "lisa-chen",
+      "state": "merged",
+      "branch": "feature/duplicate-sku-check",
+      "openedDaysAgo": 35,
+      "mergedDaysAgo": 33,
+      "files": ["OrderProcessor.java.txt"]
+    },
+    {
+      "number": 130,
+      "title": "Order summary export",
+      "body": "Adds the CSV export operations asked for.",
+      "author": "arjun-mehta",
+      "state": "merged",
+      "branch": "feature/order-summary-export",
+      "openedDaysAgo": 26,
+      "mergedDaysAgo": 23,
+      "files": ["OrderProcessor.java.txt", "ReportBuilder.java.txt"]
+    },
+    {
+      "number": 134,
+      "title": "Back-order flag on line items",
+      "body": "Closed: the inventory service will own this instead.",
+      "author": "rahul-verma",
+      "state": "closed",
+      "branch": "feature/backorder-flag",
+      "openedDaysAgo": 16,
+      "closedDaysAgo": 14,
+      "files": ["OrderProcessor.java.txt"]
+    },
+    {
+      "number": 137,
+      "title": "Batch the pricing lookups",
+      "body": "One query per line item is the top span in every order trace.",
+      "author": "priya-sharma",
+      "state": "open",
+      "branch": "perf/batch-pricing",
+      "openedDaysAgo": 8,
+      "files": ["OrderProcessor.java.txt"]
+    },
+    {
+      "number": 139,
+      "title": "Draft: extract routing into a strategy",
+      "body": "Sketching the interface before committing to it.",
+      "author": "lisa-chen",
+      "state": "draft",
+      "branch": "refactor/routing-strategy",
+      "openedDaysAgo": 1,
+      "files": ["OrderProcessor.java.txt"]
+    }
+  ],
+  "acme-corp/reporting-engine": [
+    {
+      "number": 45,
+      "title": "Monthly merchant statements",
+      "body": "Generates the statement PDF inputs from settled transactions.",
+      "author": "priya-sharma",
+      "state": "merged",
+      "branch": "feature/monthly-statements",
+      "openedDaysAgo": 49,
+      "mergedDaysAgo": 46,
+      "files": ["ReportBuilder.java.txt", "InvoiceMapper.java.txt"]
+    },
+    {
+      "number": 48,
+      "title": "Add the chargeback section",
+      "body": "Statements were missing chargebacks entirely.",
+      "author": "arjun-mehta",
+      "state": "merged",
+      "branch": "feature/chargeback-section",
+      "openedDaysAgo": 37,
+      "mergedDaysAgo": 35,
+      "files": ["ReportBuilder.java.txt"]
+    },
+    {
+      "number": 51,
+      "title": "Fee tiers for enterprise merchants",
+      "body": "Enterprise contracts have their own basis points.",
+      "author": "rahul-verma",
+      "state": "merged",
+      "branch": "feature/enterprise-fee-tiers",
+      "openedDaysAgo": 23,
+      "mergedDaysAgo": 20,
+      "files": ["ReportBuilder.java.txt"]
+    },
+    {
+      "number": 54,
+      "title": "Email statements to merchants",
+      "body": "Sends the generated statement once the month closes.",
+      "author": "lisa-chen",
+      "state": "open",
+      "branch": "feature/email-statements",
+      "openedDaysAgo": 11,
+      "files": ["ReportBuilder.java.txt"]
+    },
+    {
+      "number": 56,
+      "title": "Extract the row builders",
+      "body": "The settlement, refund and chargeback loops are the same code three times.",
+      "author": "priya-sharma",
+      "state": "open",
+      "branch": "refactor/extract-row-builders",
+      "openedDaysAgo": 4,
+      "files": ["ReportBuilder.java.txt", "InvoiceMapper.java.txt"]
+    }
+  ]
+}

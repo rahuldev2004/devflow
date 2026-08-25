@@ -1,0 +1,33 @@
+# ---------------------------------------------------------------------------
+# postgres: real Postgres + Redis, matching docker-compose.yml.
+#
+#   docker compose up -d postgres redis
+#   ./mvnw spring-boot:run -Dspring-boot.run.profiles=postgres
+# ---------------------------------------------------------------------------
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/devflow}
+    username: ${DB_USER:devflow}
+    password: ${DB_PASSWORD:devflow}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      # Fine for local development. Production uses 'validate' plus migrations
+      # (see application-prod.yml and docs/deployment.md).
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    show-sql: ${JPA_SHOW_SQL:false}
+    properties:
+      hibernate:
+        format_sql: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+devflow:
+  jobs:
+    queue: redis
+  demo:
+    enabled: ${DEMO_ENABLED:true}

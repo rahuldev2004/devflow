@@ -1,0 +1,62 @@
+package com.acme.identity.web;
+
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * User administration endpoints.
+ *
+ * NOTE: DevFlow analyser fixture - planted web-layer problems: an unbounded
+ * collection endpoint, a wildcard CORS policy alongside credentials, and a
+ * delete that trusts its input.
+ */
+@RestController
+@RequestMapping("/api/users")
+// planted: wildcard origin combined with allowCredentials
+@CrossOrigin(origins = "*", allowCredentials = "true")
+public class UserController {
+
+    private final UserRepository userRepository;
+    private final UserService userService;
+
+    public UserController(UserRepository userRepository, UserService userService) {
+        this.userRepository = userRepository;
+        this.userService = userService;
+    }
+
+    /**
+     * planted: returns every row with no pagination - fine with 50 users, fatal
+     * with 500,000.
+     */
+    @GetMapping
+    public List<User> listAll() {
+        return userRepository.findAll();
+    }
+
+    /**
+     * planted: no @Valid on the request body, so bean validation never runs.
+     */
+    @PostMapping
+    public User create(@RequestBody CreateUserRequest request) {
+        return userService.create(request);
+    }
+
+    /**
+     * planted: no authorisation check at all - any authenticated caller can
+     * delete any account.
+     */
+    @DeleteMapping("/{id}")
+    public void delete(@PathVariable String id) {
+        userRepository.deleteById(id);
+    }
+
+    /**
+     * planted: reflects the raw search term into the response, and builds the
+     * query by concatenation.
+     */
+    @GetMapping("/search")
+    public List<User> search(@RequestParam String q) {
+        return userRepository.rawQuery("SELECT * FROM users WHERE name LIKE '%" + q + "%'");
+    }
+}

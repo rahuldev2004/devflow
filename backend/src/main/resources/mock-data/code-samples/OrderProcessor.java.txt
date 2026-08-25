@@ -1,0 +1,126 @@
+package com.acme.orders.service;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Order pricing and fulfilment routing.
+ *
+ * NOTE: DevFlow analyser fixture - planted performance and maintainability
+ * problems, no security issues, so this file scores well on security and badly
+ * on the other three dimensions.
+ */
+public class OrderProcessor {
+
+    private final PricingRepository pricingRepository = new PricingRepository();
+    private final InventoryRepository inventoryRepository = new InventoryRepository();
+
+    /**
+     * planted: high cyclomatic complexity (14 branches) and too many parameters.
+     */
+    public String routeOrder(String region, String tier, boolean express, boolean fragile,
+                             boolean international, double weightKg, int itemCount, String paymentMethod) {
+        if (region == null) {
+            return "UNROUTED";
+        }
+        if (international) {
+            if (fragile && weightKg > 20) {
+                return "AIR_SPECIAL";
+            } else if (fragile) {
+                return "AIR_FRAGILE";
+            } else if (weightKg > 30) {
+                return "SEA_FREIGHT";
+            } else {
+                return "AIR_STANDARD";
+            }
+        } else if (express) {
+            if (tier.equals("PLATINUM") || tier.equals("GOLD")) {
+                return itemCount > 10 ? "SAME_DAY_BULK" : "SAME_DAY";
+            } else if (paymentMethod.equals("COD")) {
+                return "NEXT_DAY_COD";
+            } else {
+                return "NEXT_DAY";
+            }
+        } else if (weightKg > 50) {
+            return "PALLET";
+        } else if (itemCount > 25) {
+            return "BULK_GROUND";
+        }
+        return "GROUND";
+    }
+
+    /**
+     * planted: N+1 - a repository call per line item inside the loop, and an
+     * unbounded findAll() to build the lookup that follows it.
+     */
+    public double calculateTotal(List<LineItem> items, String currency) {
+        double total = 0;
+        for (LineItem item : items) {
+            Price price = pricingRepository.findBySku(item.getSku());
+            if (price != null) {
+                total += price.getAmount() * item.getQuantity();
+            }
+            // planted: second query per iteration
+            if (inventoryRepository.countAvailable(item.getSku()) < item.getQuantity()) {
+                item.setBackordered(true);
+            }
+        }
+
+        // planted: loads every discount row into memory to find one
+        List<Discount> allDiscounts = pricingRepository.findAll();
+        for (Discount d : allDiscounts) {
+            if (d.getCurrency().equals(currency) && d.isActive()) {
+                total = total - (total * d.getPercentage() / 100);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * planted: string concatenation inside a loop - O(n^2) allocation.
+     */
+    public String buildOrderSummary(List<LineItem> items) {
+        String summary = "";
+        for (LineItem item : items) {
+            summary = summary + item.getSku() + " x" + item.getQuantity() + "\n";
+        }
+        return summary;
+    }
+
+    /**
+     * planted: nested loop over the same collection - O(n^2) where a map lookup
+     * would be O(n).
+     */
+    public List<String> findDuplicateSkus(List<LineItem> items) {
+        List<String> duplicates = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            for (int j = 0; j < items.size(); j++) {
+                if (i != j && items.get(i).getSku().equals(items.get(j).getSku())) {
+                    if (!duplicates.contains(items.get(i).getSku())) {
+                        duplicates.add(items.get(i).getSku());
+                    }
+                }
+            }
+        }
+        return duplicates;
+    }
+
+    /**
+     * planted: single-character names and an unused local.
+     */
+    public Map<String, Integer> group(List<LineItem> items) {
+        Map<String, Integer> m = new HashMap<>();
+        int c = 0;
+        for (LineItem x : items) {
+            String k = x.getSku();
+            if (m.containsKey(k)) {
+                m.put(k, m.get(k) + x.getQuantity());
+            } else {
+                m.put(k, x.getQuantity());
+            }
+        }
+        return m;
+    }
+}

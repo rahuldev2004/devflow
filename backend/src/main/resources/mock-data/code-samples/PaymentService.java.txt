@@ -1,0 +1,151 @@
+package com.acme.payments.service;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Handles card payments and refunds.
+ *
+ * NOTE: this file is a DevFlow analyser fixture. Every problem below is planted
+ * on purpose so the demo dashboard shows findings produced by the real engine.
+ */
+public class PaymentService {
+
+    private static final String DB_URL = "jdbc:postgresql://prod-db.acme.internal:5432/payments";
+    private static final String DB_USER = "payments_app";
+
+    // planted: hardcoded credential
+    private static final String DB_PASSWORD = "Pr0d-Payments-2024!";
+
+    // planted: hardcoded AWS access key
+    private static final String AWS_ACCESS_KEY = "AKIAIOSFODNN7EXAMPLE";
+    private static final String AWS_SECRET = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
+
+    private final AuditWriter auditWriter = new AuditWriter();
+    private final GatewayClient gateway = new GatewayClient();
+
+    /**
+     * planted: SQL injection via string concatenation + raw Statement,
+     * plus a resource that is never closed.
+     */
+    public Payment findByReference(String reference) {
+        try {
+            Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+            Statement stmt = conn.createStatement();
+            ResultSet rs = stmt.executeQuery(
+                    "SELECT * FROM payments WHERE reference = '" + reference + "'");
+            if (rs.next()) {
+                return mapRow(rs);
+            }
+            return null;
+        } catch (Exception e) {
+            // planted: empty catch block swallows the failure
+        }
+        return null;
+    }
+
+    /**
+     * planted: long method, deep nesting, magic numbers, N+1 database call
+     * inside a loop, and a broad catch that hides the real error.
+     */
+    public PaymentResult processBatch(List<PaymentRequest> requests, String merchantId, boolean retryFailed) {
+        PaymentResult result = new PaymentResult();
+        List<String> succeeded = new ArrayList<>();
+        List<String> failed = new ArrayList<>();
+
+        for (PaymentRequest request : requests) {
+            if (request != null) {
+                if (request.getAmount() > 0) {
+                    if (request.getCurrency() != null) {
+                        if (isSupported(request.getCurrency())) {
+                            // planted: N+1 - one query per request inside the loop
+                            Payment existing = findByReference(request.getReference());
+                            if (existing == null) {
+                                // planted: magic numbers
+                                if (request.getAmount() > 500000) {
+                                    request.setRequiresReview(true);
+                                }
+                                if (request.getAmount() < 50) {
+                                    failed.add(request.getReference());
+                                    continue;
+                                }
+
+                                int attempts = 0;
+                                boolean ok = false;
+                                while (attempts < 3 && !ok) {
+                                    try {
+                                        gateway.charge(request, AWS_ACCESS_KEY);
+                                        ok = true;
+                                    } catch (Exception e) {
+                                        attempts++;
+                                        if (!retryFailed) {
+                                            break;
+                                        }
+                                        try {
+                                            Thread.sleep(2000);
+                                        } catch (InterruptedException ie) {
+                                            // planted: swallows interrupt without restoring the flag
+                                        }
+                                    }
+                                }
+
+                                if (ok) {
+                                    succeeded.add(request.getReference());
+                                    auditWriter.write(merchantId, request.getReference(), "CHARGED");
+                                } else {
+                                    failed.add(request.getReference());
+                                    auditWriter.write(merchantId, request.getReference(), "FAILED");
+                                }
+                            } else {
+                                failed.add(request.getReference());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        result.setSucceeded(succeeded);
+        result.setFailed(failed);
+        result.setProcessedAt(System.currentTimeMillis());
+        return result;
+    }
+
+    /** planted: MD5 for a security-relevant digest. */
+    public String fingerprintCard(String cardNumber) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("MD5");
+            byte[] digest = md.digest(cardNumber.getBytes());
+            StringBuilder sb = new StringBuilder();
+            for (byte b : digest) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** planted: builds a shell command from user input. */
+    public void exportReceipts(String merchantId) {
+        try {
+            Runtime.getRuntime().exec("sh -c 'zip -r /tmp/receipts.zip /var/receipts/" + merchantId + "'");
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private boolean isSupported(String currency) {
+        return currency.equals("USD") || currency.equals("EUR") || currency.equals("GBP")
+                || currency.equals("INR") || currency.equals("JPY");
+    }
+
+    private Payment mapRow(ResultSet rs) {
+        return new Payment();
+    }
+}
