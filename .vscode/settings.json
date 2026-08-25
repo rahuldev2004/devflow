@@ -1,0 +1,37 @@
+{
+  "java.compile.nullAnalysis.mode": "automatic",
+  "java.configuration.updateBuildConfiguration": "automatic",
+  "java.format.settings.profile": "GoogleStyle",
+  "java.saveActions.organizeImports": true,
+  "java.test.config": {
+    "name": "devflow-tests",
+    "workingDirectory": "${workspaceFolder}/backend"
+  },
+
+  "maven.executable.preferMavenWrapper": true,
+
+  "files.exclude": {
+    "**/target": true,
+    "**/.tools": true,
+    "**/node_modules": true
+  },
+  "search.exclude": {
+    "**/target": true,
+    "**/.tools": true,
+    "**/node_modules": true,
+    "**/dist": true
+  },
+  "files.eol": "\n",
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+
+  // Tailwind v4 keeps its config in CSS, which upsets the default CSS linter.
+  "css.lint.unknownAtRules": "ignore",
+  "tailwindCSS.experimental.configFile": "frontend/src/index.css",
+
+  "[java]": { "editor.defaultFormatter": "redhat.java" },
+  "[typescript]": { "editor.defaultFormatter": "vscode.typescript-language-features" },
+  "[typescriptreact]": { "editor.defaultFormatter": "vscode.typescript-language-features" }
+}

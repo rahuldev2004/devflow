@@ -1,0 +1,31 @@
+# What never needs to reach the build context.
+#
+# node_modules is the important line. Copying a local install into the image
+# would be slow, would overwrite the one `npm install` just made for this
+# platform, and would carry any native binary built for the host's architecture
+# into a container that may not share it.
+node_modules/
+dist/
+dist-ssr/
+
+# Real configuration, as opposed to .env.example. These would be baked into the
+# bundle by Vite - anything VITE_-prefixed is compiled in - so they are excluded
+# and the build is configured through the ARGs in the Dockerfile instead.
+.env
+.env.*
+!.env.example
+
+# Tooling and editor state, none of which affects the build.
+.git/
+.github/
+.vscode/
+.claude/
+*.log
+npm-debug.log*
+.eslintcache
+.DS_Store
+coverage/
+
+# Recursive: the build does not need to see how it is built.
+Dockerfile
+.dockerignore

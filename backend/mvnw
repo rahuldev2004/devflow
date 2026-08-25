@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+#
+# Minimal self-installing Maven wrapper for DevFlow.
+#
+# The official Maven Wrapper needs either `mvn` or a pre-downloaded
+# maven-wrapper.jar to bootstrap. This machine has neither Maven nor a JDK on
+# PATH, so this script locates a JDK itself and installs Maven into ./.tools
+# on first use. After that it is just a thin exec shim.
+#
+# Usage:  ./mvnw test      ./mvnw spring-boot:run      ./mvnw clean package
+#
+set -euo pipefail
+
+MAVEN_VERSION="3.9.9"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TOOLS_DIR="$SCRIPT_DIR/.tools"
+MAVEN_HOME="$TOOLS_DIR/apache-maven-$MAVEN_VERSION"
+
+die() { printf 'mvnw: %s\n' "$*" >&2; exit 1; }
+
+# --- 1. Locate a JDK ------------------------------------------------------
+# javac, not just java: annotation processing (Lombok) needs the compiler.
+find_jdk() {
+  if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/javac" ]; then
+    printf '%s' "$JAVA_HOME"; return 0
+  fi
+
+  local candidate
+  for version in 21 24 25 23 22 17; do
+    candidate="$(/usr/libexec/java_home -v "$version" 2>/dev/null || true)"
+    if [ -n "$candidate" ] && [ -x "$candidate/bin/javac" ]; then
+      printf '%s' "$candidate"; return 0
+    fi
+  done
+
+  # VS Code's Red Hat Java extension bundles a full JDK 21 (LTS).
+  for candidate in "$HOME"/.vscode/extensions/redhat.java-*/jre/*; do
+    if [ -x "$candidate/bin/javac" ]; then printf '%s' "$candidate"; return 0; fi
+  done
+
+  for candidate in /Library/Java/JavaVirtualMachines/*/Contents/Home; do
+    if [ -x "$candidate/bin/javac" ]; then printf '%s' "$candidate"; return 0; fi
+  done
+
+  for candidate in "$HOME"/.vscode/extensions/oracle.sql-developer-*/dbtools/jdk/Contents/Home; do
+    if [ -x "$candidate/bin/javac" ]; then printf '%s' "$candidate"; return 0; fi
+  done
+
+  return 1
+}
+
+# --- 2. Install Maven on first use ----------------------------------------
+install_maven() {
+  local archive_name="apache-maven-$MAVEN_VERSION-bin.tar.gz"
+  local base_path="maven/maven-3/$MAVEN_VERSION/binaries/$archive_name"
+  local cdn_url="https://dlcdn.apache.org/$base_path"
+  local canonical_url="https://archive.apache.org/dist/$base_path"
+
+  mkdir -p "$TOOLS_DIR"
+  local tarball="$TOOLS_DIR/$archive_name"
+
+  printf 'mvnw: downloading Apache Maven %s (one time only)...\n' "$MAVEN_VERSION" >&2
+  curl -fsSL "$cdn_url" -o "$tarball" \
+    || curl -fsSL "$canonical_url" -o "$tarball" \
+    || die "could not download Maven. Check your internet connection."
+
+  # Checksum comes from archive.apache.org while the binary usually comes from
+  # the dlcdn mirror network, so a single compromised mirror can't pass both.
+  local expected actual
+  expected="$(curl -fsSL "$canonical_url.sha512" | tr -d '[:space:]')" \
+    || die "could not fetch the published checksum"
+  actual="$(shasum -a 512 "$tarball" | awk '{print $1}')"
+  if [ "$expected" != "$actual" ]; then
+    rm -f "$tarball"
+    die "checksum mismatch for $archive_name - refusing to install"
+  fi
+
+  tar -xzf "$tarball" -C "$TOOLS_DIR"
+  rm -f "$tarball"
+  [ -x "$MAVEN_HOME/bin/mvn" ] || die "Maven unpacked but $MAVEN_HOME/bin/mvn is missing"
+}
+
+# --- 3. Run ----------------------------------------------------------------
+if ! JAVA_HOME="$(find_jdk)"; then
+  die "no JDK with javac found. Install a JDK 21+ or set JAVA_HOME."
+fi
+export JAVA_HOME
+
+# A real Maven on PATH always wins.
+if command -v mvn >/dev/null 2>&1; then
+  exec mvn "$@"
+fi
+
+[ -x "$MAVEN_HOME/bin/mvn" ] || install_maven
+exec "$MAVEN_HOME/bin/mvn" "$@"

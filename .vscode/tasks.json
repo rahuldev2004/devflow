@@ -1,0 +1,89 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "backend: build",
+      "type": "shell",
+      "command": "./mvnw -B clean package -DskipTests",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": ["$maven"],
+      "detail": "Compiles and packages the Spring Boot jar (skips tests)."
+    },
+    {
+      "label": "backend: test",
+      "type": "shell",
+      "command": "./mvnw -B test",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": ["$maven"],
+      "detail": "Runs the JUnit 5 suite against in-memory H2."
+    },
+    {
+      "label": "backend: run (dev)",
+      "type": "shell",
+      "command": "./mvnw -B spring-boot:run -Dspring-boot.run.profiles=dev",
+      "options": { "cwd": "${workspaceFolder}/backend" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "java",
+        "pattern": { "regexp": "^\\s*(ERROR)\\s+(.*)$", "severity": 1, "message": 2 },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Starting DevFlowApplication",
+          "endsPattern": "Started DevFlowApplication"
+        }
+      },
+      "detail": "Alternative to F5 - runs the API on :8080 without the debugger."
+    },
+    {
+      "label": "frontend: install",
+      "type": "shell",
+      "command": "npm install",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "problemMatcher": [],
+      "detail": "Installs frontend dependencies (run once after cloning)."
+    },
+    {
+      "label": "frontend: dev server",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^\\s*(ERROR)\\s+(.*)$", "severity": 1, "message": 2 },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "VITE v",
+          "endsPattern": "ready in"
+        }
+      },
+      "detail": "Starts Vite on :5173 with the API proxied to :8080."
+    },
+    {
+      "label": "frontend: build",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "problemMatcher": ["$tsc"],
+      "detail": "Type-checks and produces the production bundle."
+    },
+    {
+      "label": "docker: infra up",
+      "type": "shell",
+      "command": "docker compose up -d postgres redis",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "detail": "Starts only PostgreSQL + Redis, for the 'postgres' Spring profile."
+    },
+    {
+      "label": "docker: full stack up",
+      "type": "shell",
+      "command": "docker compose up --build",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "detail": "Builds and runs all four services in containers."
+    }
+  ]
+}

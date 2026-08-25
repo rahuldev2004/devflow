@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="DevFlow">
+  <defs>
+    <linearGradient id="devflow-mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366f1" />
+      <stop offset="1" stop-color="#22d3ee" />
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="8" fill="url(#devflow-mark)" />
+  <!-- A rising polyline: three changes, each better than the last. Deliberately
+       simple - anything with more strokes turns to mud at 16px. -->
+  <path
+    d="M8 22 L14 15 L19 19 L24.5 10"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="2.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="24.5" cy="10" r="2.75" fill="#ffffff" />
+</svg>

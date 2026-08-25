@@ -1,0 +1,9 @@
+target/
+.tools/
+.mvn/
+mvnw
+mvnw.cmd
+Dockerfile
+.dockerignore
+*.log
+.DS_Store

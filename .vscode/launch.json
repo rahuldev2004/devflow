@@ -1,0 +1,51 @@
+{
+  // Press F5 with "DevFlow Backend (dev)" selected and the API comes up on
+  // http://localhost:8080 against an in-memory H2 database. No Docker, no
+  // PostgreSQL, no API keys needed.
+  "version": "0.2.0",
+  "configurations": [
+    
+
+
+    {
+      "type": "java",
+      "name": "DevFlow Backend (dev)",
+      "request": "launch",
+      "mainClass": "com.devflow.DevFlowApplication",
+      "projectName": "devflow-backend",
+      "cwd": "${workspaceFolder}/backend",
+      "env": {
+        "SPRING_PROFILES_ACTIVE": "dev"
+      },
+      "console": "internalConsole"
+    },
+    {
+      "type": "java",
+      "name": "DevFlow Backend (postgres profile)",
+      "request": "launch",
+      "mainClass": "com.devflow.DevFlowApplication",
+      "projectName": "devflow-backend",
+      "cwd": "${workspaceFolder}/backend",
+      "env": {
+        "SPRING_PROFILES_ACTIVE": "postgres"
+      },
+      "console": "internalConsole",
+      "preLaunchTask": "docker: infra up"
+    },
+    {
+      "type": "chrome",
+      "name": "DevFlow Frontend (attach to Vite)",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/frontend/src"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "DevFlow Full Stack",
+      "configurations": ["DevFlow Backend (dev)", "DevFlow Frontend (attach to Vite)"],
+      "preLaunchTask": "frontend: dev server",
+      "stopAll": true
+    }
+  ]
+}
