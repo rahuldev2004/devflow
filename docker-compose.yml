@@ -1,0 +1,120 @@
+# ---------------------------------------------------------------------------
+# Full DevFlow stack (blueprint section 18). Nothing here is required for local
+# development - the `dev` Spring profile runs on in-memory H2 with no
+# containers at all. Use this when you want the production-shaped setup.
+#
+#   docker compose up -d postgres redis   # just the infrastructure
+#   docker compose up --build             # everything, all four services
+#
+# With all four up: the app is on http://localhost:3000, the API and its Swagger
+# UI on http://localhost:8080, and the demo data is already seeded - sign in as
+# admin@devflow.dev / password123.
+#
+# `version:` is intentionally omitted - Compose v2 ignores it and warns.
+# ---------------------------------------------------------------------------
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: devflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-devflow}
+      POSTGRES_USER: ${POSTGRES_USER:-devflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devflow}
+    ports:
+      - "5432:5432"
+    volumes:
+      - devflow_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-devflow} -d ${POSTGRES_DB:-devflow}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: devflow-redis
+    restart: unless-stopped
+    # Backs the analysis job queue when devflow.jobs.queue=redis. The `dev`
+    # profile uses an in-process queue instead, so Redis stays optional.
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - devflow_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: devflow-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-devflow}
+      DB_USER: ${POSTGRES_USER:-devflow}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-devflow}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:-change-this-secret-before-any-real-use-32bytes-min}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      # Left unset on purpose: without these the app runs in demo mode, which
+      # is exactly what you want when you have no GitHub app and no LLM key.
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-devflow-demo-webhook-secret}
+      DEVFLOW_INTEGRATIONS_GITHUB: ${DEVFLOW_INTEGRATIONS_GITHUB:-mock}
+      DEVFLOW_INTEGRATIONS_AI: ${DEVFLOW_INTEGRATIONS_AI:-heuristic}
+      AI_API_KEY: ${AI_API_KEY:-}
+      DEMO_ENABLED: ${DEMO_ENABLED:-true}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Baked in at build time - Vite inlines VITE_* into the bundle, so this
+        # cannot be changed by restarting the container. The default is relative
+        # on purpose: the browser calls this container's own origin and nginx
+        # forwards /api to the backend, so there is one origin and no CORS. Set an
+        # absolute URL only if you want the browser talking to :8080 directly, and
+        # then add that origin to both CORS_ALLOWED_ORIGINS above and the
+        # connect-src in frontend/docker/headers.conf.
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+    container_name: devflow-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      # Read at container start, not at build time: this is where nginx sends
+      # /api, and `backend` is the service name above.
+      BACKEND_ORIGIN: http://backend:8080
+    ports:
+      # 8080 inside, because the image runs as a non-root user and cannot bind a
+      # privileged port. 3000 outside, which is what CORS_ALLOWED_ORIGINS names.
+      - "3000:8080"
+
+volumes:
+  devflow_postgres_data:
+  devflow_redis_data:
