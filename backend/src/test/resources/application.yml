@@ -1,0 +1,56 @@
+# Test profile: same H2 setup as dev, but no demo seeding (tests build their
+# own fixtures) and a fixed short-lived JWT secret.
+spring:
+  datasource:
+    url: jdbc:h2:mem:devflow_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+  h2:
+    console:
+      enabled: false
+  # Mirrors the main configuration, because the absence of a null field is part of
+  # the contract the frontend types are written against - a web-layer test asserting
+  # on a payload has to see the same shape production sends.
+  jackson:
+    default-property-inclusion: non_null
+
+management:
+  health:
+    redis:
+      enabled: false
+
+devflow:
+  jwt:
+    secret: test-only-secret-not-for-production-use-at-least-32-bytes-long
+    expiration-ms: 3600000
+  cors:
+    allowed-origins: http://localhost:5173
+  integrations:
+    github: mock
+    ai: heuristic
+  github:
+    webhook-secret: test-webhook-secret
+  jobs:
+    queue: memory
+    workers: 1
+  rate-limit:
+    enabled: false     # otherwise parallel test runs trip the limiter
+  analytics:
+    # Required, not optional: MetricsRollupService resolves this straight from the
+    # environment in a @Scheduled annotation, so an absent value fails the context
+    # rather than falling back to the property class's default. "-" is Spring's own
+    # way of saying "do not schedule this", which is what a test run wants - a
+    # rollup firing mid-assertion is a flaky test nobody can reproduce.
+    rollup-cron: "-"
+  demo:
+    enabled: false
+
+logging:
+  level:
+    com.devflow: WARN
+    org.hibernate: WARN
