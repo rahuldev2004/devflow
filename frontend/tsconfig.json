@@ -1,0 +1,34 @@
+{
+  // One config for the whole project rather than the split app/node pair with
+  // project references. `vite.config.ts` here deliberately uses no Node APIs, so
+  // there is nothing that needs a second set of lib/types - and no `@types/node`
+  // in the dependency list.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+    "useDefineForClassFields": true,
+
+    // Vite compiles each file on its own with esbuild and never type-checks.
+    // `tsc --noEmit` is the type check; `isolatedModules` keeps the code inside
+    // what a per-file transpiler can actually handle.
+    "noEmit": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    // noUnusedLocals / noUnusedParameters are deliberately left off: an unused
+    // import is a lint finding, not a reason `npm run build` should fail. ESLint
+    // reports them instead (eslint.config.js).
+
+    "types": ["vite/client"]
+  },
+  "include": ["src", "vite.config.ts"]
+}

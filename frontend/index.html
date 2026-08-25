@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>DevFlow — AI-Powered Code Review</title>
+    <meta
+      name="description"
+      content="DevFlow analyses every pull request for quality, security, performance and maintainability, and explains what it found."
+    />
+    <meta name="theme-color" content="#070b14" />
+    <!-- The app renders dark; painting the page dark before the bundle loads
+         avoids a white flash on a cold load. -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #070b14;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

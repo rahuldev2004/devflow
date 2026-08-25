@@ -1,0 +1,231 @@
+@import 'tailwindcss';
+
+/* ---------------------------------------------------------------------------
+ * DevFlow design tokens.
+ *
+ * One theme, dark. Not a preference - a review tool is read next to an editor,
+ * and two themes means every score ring, severity badge and chart axis has two
+ * sets of contrast to get right. The default Tailwind palette is still there for
+ * one-offs; everything below is the vocabulary the app actually uses, so a colour
+ * decision is made once here rather than re-picked per component.
+ *
+ * Tailwind v4 turns each `--color-x` into `bg-x` / `text-x` / `border-x`, and the
+ * `/40` opacity modifier works on all of them - which is why the soft variants
+ * are absent: `bg-brand/10` is the soft variant.
+ * ------------------------------------------------------------------------- */
+@theme {
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+
+  /* Surfaces, darkest to lightest. Four steps is enough: page, card, raised, line. */
+  --color-canvas: #070b14;
+  --color-surface: #0e1420;
+  --color-raised: #161d2c;
+  --color-line: #1e2839;
+  --color-line-strong: #2f3d52;
+
+  /* Text, in descending importance. ink-3 is for labels and never for content.
+   * ink-3 is measured, not chosen: at #66738a it read 3.85:1 on the surface and
+   * 3.49:1 on a tinted pill, and a 12px label below 4.5:1 is a label somebody
+   * squints at. */
+  --color-ink: #e7ecf6;
+  --color-ink-2: #9fabc2;
+  --color-ink-3: #7f8ca3;
+
+  /* Brand, in three jobs that need three steps.
+   *
+   * `brand` is the solid interactive fill and is picked so a white label on it
+   * clears 4.5:1 (5.38) while the fill itself still clears 3:1 against the
+   * surface (3.43) - the previous #6366f1 gave the label 4.47, which is a
+   * threshold miss rather than a rounding one.
+   *
+   * `brand-deep` is what a primary button hovers to. It darkens rather than
+   * brightens because the label is white: lightening a filled button is how the
+   * label disappears at the moment the user is about to click it.
+   *
+   * `brand-bright` is the text and icon step, for brand-coloured type on a dark
+   * background, where the fill step would be too dark to read. */
+  --color-brand: #5457e8;
+  --color-brand-deep: #4338ca;
+  --color-brand-bright: #8b8ff7;
+
+  /* Verdicts. Used for scores, trends and states - not for severity. */
+  --color-good: #34d399;
+  --color-warn: #fbbf24;
+  --color-bad: #fb7185;
+  --color-info: #38bdf8;
+
+  /* Severity, in the backend's own order (Severity.java). Distinct from the
+   * verdict colours on purpose: a MEDIUM finding and a mediocre score are not
+   * the same statement, and sharing a colour makes the legend lie. */
+  --color-sev-critical: #f43f5e;
+  --color-sev-high: #fb923c;
+  --color-sev-medium: #fbbf24;
+  --color-sev-low: #38bdf8;
+  --color-sev-info: #8f9bb0;
+
+  /* Chart series, in assignment order.
+   *
+   * These six are not picked by eye. They are the output of a search over the six
+   * hue families this app already used, re-stepped into the dark-mode lightness
+   * band (OKLCH L 0.48-0.67) and ordered so that every pair a chart can put side
+   * by side stays apart. Verified against this surface (#0e1420):
+   *
+   *   adjacent pairs (bars, lines, stacks)  CVD ΔE 18.1  ·  normal ΔE 19.6
+   *   the donut's closing pair (6 next to 1) CVD ΔE 23.3  ·  normal ΔE 25.8
+   *   the first three, all pairs (radar)     CVD ΔE  9.9  ·  normal ΔE 16.7
+   *   all six clear 3:1 against the surface
+   *
+   * CVD is protanopia/deuteranopia simulated at full severity; the gates are ΔE 8
+   * for colour blindness and 15 for normal vision, in OKLab x100.
+   *
+   * Two consequences for anything that uses them:
+   *
+   *   - Assign them in order and never skip. The adjacency guarantee is about
+   *     neighbours, so a chart that uses slots 1, 3 and 5 is a chart nobody
+   *     checked.
+   *   - Past three series, a form where any two marks can touch - a radar overlay,
+   *     a scatter - is over its budget. Slots 4 to 6 are for bars, lines, stacks
+   *     and donuts, where only neighbours meet. Fold the tail into "Other"
+   *     instead of reaching for a seventh colour.
+   *
+   * The order was also nudged so the loudest hues sit late: slot 6 is the closest
+   * to the severity reds, and it is the slot a chart reaches last. */
+  --color-chart-1: #8a7afa;
+  --color-chart-2: #bb7600;
+  --color-chart-3: #0092b9;
+  --color-chart-4: #00ac4a;
+  --color-chart-5: #9469e8;
+  --color-chart-6: #cf3b61;
+
+  /* Magnitude, for the activity heat strip. One hue - the brand's - in five steps,
+   * dark to light, because on a dark surface "more" has to mean "brighter". The
+   * darkest step still clears 2:1 against the surface, so a low-but-nonzero cell
+   * is a mark rather than a hole; a genuinely empty cell is `line` and is not part
+   * of the ramp. */
+  --color-heat-1: #3f48b4;
+  --color-heat-2: #5867d6;
+  --color-heat-3: #7486f9;
+  --color-heat-4: #99abff;
+  --color-heat-5: #c2ceff;
+
+  --animate-rise: rise 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-fade: fade 0.2s ease-out both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* --- Base ---------------------------------------------------------------- */
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* A visible focus ring on everything, always. Keyboard navigation through a
+   * table of findings is the normal way to use this app, not an edge case. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-bright);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--color-brand) 45%, transparent);
+  }
+
+  /* Tabular figures everywhere numbers are compared vertically: score columns
+   * that shift by a pixel per digit are unreadable as a column. */
+  th,
+  td,
+  time {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-line-strong);
+    background-clip: content-box;
+    border: 2px solid transparent;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3f5069;
+    background-clip: content-box;
+  }
+}
+
+/* --- Custom utilities ---------------------------------------------------- */
+
+/** Hides the scrollbar without disabling the scrolling - for tab strips. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/** The faint graph paper behind the landing hero and empty states. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+/**
+ * Long single-line content that must not stretch its grid column.
+ *
+ * `truncate` alone does not do this inside a flex or grid child: the child's
+ * automatic minimum size is its content, so the column grows instead of the text
+ * clipping. File paths and repository names hit this constantly.
+ */
+@utility truncate-flex {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
